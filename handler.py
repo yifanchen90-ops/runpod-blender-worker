@@ -64,6 +64,14 @@ def _upload_s3(cfg, files):
 def handler(job):
     inp = job.get("input") or {}
     if not inp.get("script") and not inp.get("blend_url"):
+        # 构建阶段的 Testing 步骤可能发一个默认 input（如 {"prompt": "Hello World"}）。
+        # 这类请求没有渲染参数，返回就绪信息而不是抛异常，避免构建被判失败。
+        render_keys = ("start", "end", "step", "samples", "resolution", "engine", "device")
+        if not any(k in inp for k in render_keys):
+            return {
+                "status": "ready",
+                "message": "blender render worker ready; provide input.script or input.blend_url",
+            }
         raise ValueError("input.script 与 input.blend_url 至少提供一个")
 
     job_dir = os.path.join(WORK_ROOT, uuid.uuid4().hex)
